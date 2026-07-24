@@ -1,4 +1,4 @@
-extension := ".github/extensions/copilot-cost"
+extension := "plugins/copilot-cost/extensions/copilot-cost"
 
 default:
   @just --list
