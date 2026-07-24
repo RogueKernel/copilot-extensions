@@ -101,6 +101,32 @@ test("session runtime waits for startup reset before writing summary state", asy
     }]);
 });
 
+test("session runtime prefers displayed context limits over billing limits", async () => {
+    const session = new FakeSession("/tmp/session-state/session-a");
+    const merged = [];
+    const runtime = createSessionRuntime({
+        runStartupTasks: noopFirstRun,
+        mergeState: async (workspace, patch) => {
+            merged.push({ workspace, patch });
+            return patch;
+        },
+        syncSessionLedger: async () => {},
+    });
+
+    runtime.attach(session);
+    session.emit("session.usage_info", { data: { currentTokens: 1200, displayedContextLimit: 400000, tokenLimit: 272000 } });
+    await flushAsyncHandlers();
+
+    assert.deepEqual(merged, [{
+        workspace: "/tmp/session-state/session-a",
+        patch: {
+            sessionId: "session-a",
+            contextTokens: 1200,
+            contextTokenLimit: 400000,
+        },
+    }]);
+});
+
 test("session runtime persists one user turn and logs message output", async () => {
     const session = new FakeSession("/workspace");
     const merged = [];

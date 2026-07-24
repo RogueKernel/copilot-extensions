@@ -15,7 +15,7 @@ test("resolves workspace path variants", () => {
     assert.equal(workspacePath({ transcript_path: "/tmp/session-state/transcript.jsonl", session_id: "abc" }), "/tmp/session-state/abc");
 });
 
-test("statusline renders persisted summary state without writing live data", async () => {
+test("statusline overlays live context without writing live data", async () => {
     const home = await mkdtemp(join(tmpdir(), "copilot-cost-home-"));
     const workspace = await mkdtemp(join(tmpdir(), "copilot-cost-work-"));
     await writeSummaryState(home, {
@@ -37,7 +37,7 @@ test("statusline renders persisted summary state without writing live data", asy
     });
 
     assert.equal(result.status, 0);
-    assert.match(clean(result.stdout), /Total \$0\.12 · Ctx 1% \(1k\/200k\) · Sess \$0\.1 · 24h \$1 · 7d \$2 · 30d \$3/);
+    assert.match(clean(result.stdout), /Total \$0\.12 · Ctx 100% \(1000k\/1000k\) · Sess \$0\.1 · 24h \$1 · 7d \$2 · 30d \$3/);
     assert.equal(JSON.stringify(await summaryState(home)).includes("9000000000"), false);
     assert.equal(await exists(join(workspace, "copilot-cost-total.json")), false);
     assert.equal(await exists(sessionLedgerFile(home)), false);
@@ -62,7 +62,7 @@ test("statusline scopes reads to each session under a shared session-state root"
     assert.equal(second.status, 0);
     assert.match(clean(first.stdout), /Total \$0\.03/);
     assert.match(clean(second.stdout), /Total \$0\.00/);
-    assert.equal((await summaryState(home)).liveSessions, undefined);
+    assert.equal(await summaryState(home).then((state) => state.liveSessions), undefined);
     assert.equal(await exists(sessionLedgerFile(home)), false);
 });
 
@@ -82,8 +82,8 @@ test("statusline resumes an old session without contaminating new sessions", asy
     assert.equal(runStatusline(home, payload(sessionRoot, "new")).status, 0);
     assert.equal(runStatusline(home, payload(sessionRoot, "existing")).status, 0);
 
-    assert.equal((await stateRecord(home, join(sessionRoot, "existing"))).totalUsd, 0.02);
-    assert.equal((await stateRecord(home, join(sessionRoot, "new"))).totalUsd, 0);
+    assert.equal(await stateRecord(home, join(sessionRoot, "existing")).then((state) => state.totalUsd), 0.02);
+    assert.equal(await stateRecord(home, join(sessionRoot, "new")).then((state) => state.totalUsd), 0);
 });
 
 test("statusline reads summary windows without recording official session usage", async () => {
@@ -104,7 +104,7 @@ test("statusline reads summary windows without recording official session usage"
 
     assert.equal(result.status, 0);
     assert.match(clean(result.stdout), /Total \$0\.02 .* Sess \$0\.0 · 24h \$1 · 7d \$2 · 30d \$3/);
-    assert.equal((await summaryState(home)).liveSessions, undefined);
+    assert.equal(await summaryState(home).then((state) => state.liveSessions), undefined);
     assert.equal(await exists(sessionLedgerFile(home)), false);
 });
 
@@ -175,7 +175,7 @@ function summaryStateFile(home) {
 }
 
 async function stateRecord(home, workspace) {
-    return (await summaryState(home)).runtime[sessionKey(workspace)];
+    return summaryState(home).then((state) => state.runtime[sessionKey(workspace)]);
 }
 
 async function writeSummaryRuntimeState(home, workspace, state) {
@@ -196,7 +196,11 @@ async function writeSummaryState(home, state) {
 }
 
 async function summaryState(home) {
-    return JSON.parse(await readFile(summaryStateFile(home), "utf8"));
+    try {
+        return JSON.parse(await readFile(summaryStateFile(home), "utf8"));
+    } catch (error) {
+        assert.fail(`Could not parse summary state: ${error.message}`);
+    }
 }
 
 async function exists(path) {

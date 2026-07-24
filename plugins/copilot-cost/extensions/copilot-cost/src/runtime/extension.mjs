@@ -224,10 +224,17 @@ export async function syncCurrentSessionLedgerIfWindowsStale(session, deps = DEF
 
 // Merges new context-window sizes over the prior ones, preserving known values.
 function nextContextWindow(priorContextWindow, event, optNumFn) {
+    const data = event.data ?? {};
     return {
-        currentTokens: optNumFn(event.data?.currentTokens) ?? priorContextWindow.currentTokens,
-        tokenLimit: optNumFn(event.data?.tokenLimit) ?? priorContextWindow.tokenLimit,
+        currentTokens: optNumFn(data.currentTokens) ?? priorContextWindow.currentTokens,
+        tokenLimit: contextTokenLimit(data, optNumFn) ?? priorContextWindow.tokenLimit,
     };
+}
+
+function contextTokenLimit(data, optNumFn) {
+    return optNumFn(data.displayedContextLimit)
+        ?? optNumFn(data.maxContextWindowTokens)
+        ?? optNumFn(data.tokenLimit);
 }
 
 function renderMessageSummary(state, windows, settings, deps) {

@@ -97,10 +97,13 @@ test("computes official usage deltas for rolling windows", () => {
 
 test("status snapshots read context payload variants", () => {
     const direct = snapshotStatus({ context_window: { current_context_tokens: 1200, displayed_context_limit: 200000 } });
+    const camelCase = snapshotStatus({ context_window: { currentTokens: 1200, displayedContextLimit: 400000, tokenLimit: 272000 } });
     const inferred = snapshotStatus({ context_window: { current_context_tokens: 500, current_context_used_percentage: 25 } });
 
     assert.equal(direct.contextTokens, 1200);
     assert.equal(direct.contextTokenLimit, 200000);
+    assert.equal(camelCase.contextTokens, 1200);
+    assert.equal(camelCase.contextTokenLimit, 400000);
     assert.equal(inferred.contextTokenLimit, 2000);
 });
 

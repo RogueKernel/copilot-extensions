@@ -214,7 +214,9 @@ function contextTokens(contextWindow = {}) {
 // limit field is present in the payload.
 function contextLimit(contextWindow = {}) {
     const explicitLimit = optNum(contextWindow.displayed_context_limit)
+        ?? optNum(contextWindow.displayedContextLimit)
         ?? optNum(contextWindow.max_context_window_tokens)
+        ?? optNum(contextWindow.maxContextWindowTokens)
         ?? optNum(contextWindow.tokenLimit)
         ?? optNum(contextWindow.token_limit)
         ?? optNum(contextWindow.max_context_tokens)
