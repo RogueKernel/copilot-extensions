@@ -6,6 +6,7 @@ Historical cost powers the `/cost` overview and the cached 24h/7d/30d footer win
 flowchart TD
     Cli[CLI events.jsonl] --> Parse[Parse compact cost/token metadata]
     Vs[VS Code telemetry] --> Parse
+    Pi[Pi Copilot telemetry] --> Parse
     Runtime[Current summary runtime totals] --> Merge[Merge session ledger rows]
     Parse --> Merge
     Merge --> Source{Best cost source}

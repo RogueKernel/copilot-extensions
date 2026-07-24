@@ -22,6 +22,7 @@ import {
 } from "./session-ledger.mjs";
 import { parseSessionEvents } from "./session-jsonl.mjs";
 import { discoverVsCodeTelemetryGroups, parseVsCodeTelemetryGroup } from "./vscode-session.mjs";
+import { discoverPiSessionGroups, parsePiSessionGroup } from "./pi-session.mjs";
 import { syncSessionLedgerCacheAndSummary } from "./windows.mjs";
 import { HISTORY } from "../config.mjs";
 import { optNum } from "../math.mjs";
@@ -38,8 +39,10 @@ export async function syncSessionLedger({
     currentSessionId,
     sessionStateRoot = sessionStateRootPath(),
     includeVsCodeTelemetry,
+    includePiTelemetry,
     includeRuntimeState,
     vsCodeUserRoots,
+    piSessionRoots,
     ledgerPath = sessionLedgerPath(),
     summaryPath,
     now = Date.now(),
@@ -47,6 +50,7 @@ export async function syncSessionLedger({
     const defaultLedgerPath = sessionLedgerPath();
     const effectiveSummaryPath = summaryPath ?? (ledgerPath === defaultLedgerPath ? undefined : join(dirname(ledgerPath), "summary-state.json"));
     const shouldIncludeVsCode = includeVsCodeTelemetry ?? (vsCodeUserRoots !== undefined || ledgerPath === defaultLedgerPath);
+    const shouldIncludePi = includePiTelemetry ?? (piSessionRoots !== undefined || ledgerPath === defaultLedgerPath);
     const shouldIncludeRuntime = includeRuntimeState ?? (summaryPath !== undefined || ledgerPath === defaultLedgerPath);
     const snapshot = await readSessionLedger(ledgerPath);
     const parsedSessions = [];
@@ -66,6 +70,18 @@ export async function syncSessionLedger({
             const prior = snapshot.sessions[group.id];
             if (shouldParseVsCodeSession(prior, group, now)) {
                 parsedSessions.push(...await parseVsCodeTelemetryGroup(group));
+            }
+        }
+    }
+    if (shouldIncludePi) {
+        for (const group of await discoverPiSessionGroups({ roots: piSessionRoots })) {
+            const prior = snapshot.sessions[group.id];
+            if (!shouldParsePiSession(prior, group, now)) {
+                continue;
+            }
+            const parsed = await parsePiSessionGroup(group);
+            if (parsed) {
+                parsedSessions.push(parsed);
             }
         }
     }
@@ -213,6 +229,20 @@ function shouldParseVsCodeSession(prior, parsed, now) {
         return false;
     }
     return eventFileChanged(prior, parsed);
+}
+
+function shouldParsePiSession(prior, group, now) {
+    const file = { size: group?.file?.size, mtimeMs: group?.file?.mtimeMs };
+    if (file.mtimeMs !== undefined && file.mtimeMs < now - RETENTION_MS) {
+        return false;
+    }
+    if (!prior) {
+        return true;
+    }
+    if (shouldSkipTrustedSession(prior, file, now)) {
+        return false;
+    }
+    return eventFileChanged(prior, file);
 }
 
 function shouldSkipTrustedSession(session, file, now) {

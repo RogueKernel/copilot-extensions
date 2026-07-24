@@ -68,6 +68,7 @@ test("overview separates actual post-pricing cost from earlier equivalent cost",
     assert.deepEqual(stats.surfaceBreakdown.map((surface) => [surface.surface, surface.sessionCount, surface.usd]), [
         ["cli", 2, 3],
         ["vscode", 0, 0],
+        ["pi", 0, 0],
     ]);
     assert.deepEqual(stats.diagnostics.methods.map((method) => [method.method, method.sessions, method.usd]), [
         ["closed_ai_credits", 1, 2],
@@ -168,7 +169,7 @@ test("overview renders a compact 180-day cost view", () => {
     assert.match(output, /Daily cost bands: .*<=\$10.*<=\$25.*<=\$50.*<=\$100.*>\$100/);
     assert.match(output, /Top days: Jun 3, 2026 \$110\.00 · Jun 2, 2026 \$2\.00 · May 31, 2026 \$1\.00/);
     assert.match(output, /\+--\[ Diagnostics \]-+\+/);
-    assert.match(output, /Sessions found\s+\|\s+4 total \(4 CLI, 0 VS Code\)/);
+    assert.match(output, /Sessions found\s+\|\s+4 total \(4 CLI, 0 VS Code, 0 Pi\)/);
     assert.doesNotMatch(output, /Costed sessions|Uncosted sessions/);
     assert.match(output, /Method\s+\| Sessions\s+\| Total\s+\| Confidence/);
     assert.match(output, /Open \[Token\]\s+\|\s+1\s+\|\s+\$0\.00\s+\|\s+Est\. Low/);
@@ -252,7 +253,7 @@ test("overview diagnostics show retained sessions by costing method and surface"
         },
     });
 
-    assert.match(output, /Sessions found\s+\|\s+5 total \(4 CLI, 1 VS Code\)/);
+    assert.match(output, /Sessions found\s+\|\s+5 total \(4 CLI, 1 VS Code, 0 Pi\)/);
     assert.doesNotMatch(output, /Costed sessions|Uncosted sessions/);
     assert.match(output, /Closed \[AI Cr\]\s+\|\s+1\s+\|\s+\$1\.00\s+\|\s+Exact/);
     assert.match(output, /Open \[AI Cr\]\s+\|\s+1\s+\|\s+\$2\.00\s+\|\s+Est\. High/);

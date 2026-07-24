@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.2.0 - Unreleased
+
+- Add a `pi` session surface that imports historical GitHub Copilot usage from the Pi coding agent (`~/.pi/agent/sessions/**/*.jsonl`, honouring `PI_CODING_AGENT_DIR`) into the session ledger and rolling 24h/7d/30d windows.
+- Fold only `provider: "github-copilot"` turns, using each turn's authoritative `cost.total` (USD) converted to nano-AIU, with tokens and per-model metrics; ignore non-Copilot providers. Discovery walks both top-level session files and nested subagent `run-*/session.jsonl` files.
+- Show retained cost and session counts split by Copilot CLI, VS Code, and Pi in the `/cost` overview and Diagnostics.
+
+## 1.1.2 - Unreleased
+
+- Prefer Copilot's displayed context window over smaller request/billing thresholds when rendering `Ctx`, matching Copilot CLI's `/context` view for models that expose both values.
+- Keep GPT-5.4/GPT-5.5 `272_000` values as pricing-tier thresholds only, not displayed context-window caps.
+
 ## 1.1.0 - Unreleased
 
 - Use Copilot CLI 1.0.62 plugin-shipped native extension support instead of the legacy setup skill and generated user-extension shim.

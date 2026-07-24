@@ -8,6 +8,7 @@ import {
     SOURCE_ESTIMATED_TOKENS,
     SURFACE_CLI,
     SURFACE_VSCODE,
+    SURFACE_PI,
 } from "../domain/session-ledger.mjs";
 import { num, optNum } from "../math.mjs";
 import { formatAmount, formatTokenCount, paint } from "./format.mjs";
@@ -169,7 +170,7 @@ function renderDiagnostics(stats, unit, color) {
     return [
         ...sectionBlock("Diagnostics", [
             ...statTable([
-                ["Sessions found", `${diagnostics.totalSessions} total (${diagnostics.cliSessions} CLI, ${diagnostics.vscodeSessions} VS Code)`, STYLE.context],
+                ["Sessions found", `${diagnostics.totalSessions} total (${diagnostics.cliSessions} CLI, ${diagnostics.vscodeSessions} VS Code, ${diagnostics.piSessions ?? 0} Pi)`, STYLE.context],
             ], color),
             "",
             ...diagnosticRows(diagnostics.methods, unit, color),
@@ -599,6 +600,7 @@ function surfaceBreakdown(ledger, events) {
     const totals = new Map([
         [SURFACE_CLI, { surface: SURFACE_CLI, sessions: new Set(), usd: 0 }],
         [SURFACE_VSCODE, { surface: SURFACE_VSCODE, sessions: new Set(), usd: 0 }],
+        [SURFACE_PI, { surface: SURFACE_PI, sessions: new Set(), usd: 0 }],
     ]);
     for (const event of events) {
         const surface = sessionSurface(ledger?.sessions?.[event.id], event.id);
@@ -618,6 +620,9 @@ function sessionSurface(session, id) {
     if (session?.surface === SURFACE_VSCODE || id?.startsWith(`${SURFACE_VSCODE}:`)) {
         return SURFACE_VSCODE;
     }
+    if (session?.surface === SURFACE_PI || id?.startsWith(`${SURFACE_PI}:`)) {
+        return SURFACE_PI;
+    }
     return SURFACE_CLI;
 }
 
@@ -625,6 +630,7 @@ function surfaceSummary(surfaces, unit, color) {
     const labels = {
         [SURFACE_CLI]: "CLI",
         [SURFACE_VSCODE]: "VS Code",
+        [SURFACE_PI]: "Pi",
     };
     return surfaces
         .filter((surface) => surface.sessionCount > 0 || surface.usd > 0)
@@ -644,6 +650,7 @@ function diagnosticStats(ledger, now) {
 
     let cliSessions = 0;
     let vscodeSessions = 0;
+    let piSessions = 0;
 
     for (const session of sessions) {
         const event = eventsBySession.get(session.id);
@@ -654,8 +661,11 @@ function diagnosticStats(ledger, now) {
         entry.usd += usd;
         methods.set(method, entry);
 
-        if (sessionSurface(session, session.id) === SURFACE_VSCODE) {
+        const surface = sessionSurface(session, session.id);
+        if (surface === SURFACE_VSCODE) {
             vscodeSessions += 1;
+        } else if (surface === SURFACE_PI) {
+            piSessions += 1;
         } else {
             cliSessions += 1;
         }
@@ -665,6 +675,7 @@ function diagnosticStats(ledger, now) {
         totalSessions: sessions.length,
         cliSessions,
         vscodeSessions,
+        piSessions,
         methods: Array.from(methods.values()).filter((method) => method.sessions > 0 || ALWAYS_SHOW_DIAGNOSTIC_METHODS.has(method.method)),
     };
 }

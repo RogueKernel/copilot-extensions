@@ -24,6 +24,7 @@ export const SOURCE_MODEL_METRICS = "modelMetrics";
 export const SOURCE_SHUTDOWN = "shutdown";
 export const SURFACE_CLI = "cli";
 export const SURFACE_VSCODE = "vscode";
+export const SURFACE_PI = "pi";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const AUTO_CLOSE_MS = 7 * DAY_MS;
@@ -300,11 +301,18 @@ function normalizeSource(value) {
 }
 
 function normalizeSurface(value) {
-    return [SURFACE_CLI, SURFACE_VSCODE].includes(value) ? value : undefined;
+    return [SURFACE_CLI, SURFACE_VSCODE, SURFACE_PI].includes(value) ? value : undefined;
 }
 
 function inferSurface(id) {
-    return cleanId(id)?.startsWith(`${SURFACE_VSCODE}:`) ? SURFACE_VSCODE : SURFACE_CLI;
+    const clean = cleanId(id);
+    if (clean?.startsWith(`${SURFACE_VSCODE}:`)) {
+        return SURFACE_VSCODE;
+    }
+    if (clean?.startsWith(`${SURFACE_PI}:`)) {
+        return SURFACE_PI;
+    }
+    return SURFACE_CLI;
 }
 
 function sourceRank(source) {
