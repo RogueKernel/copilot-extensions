@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { spawnSync } from "node:child_process";
 
-import { DISPLAY, STYLE } from "../../src/config.mjs";
+import { DISPLAY } from "../../src/config.mjs";
 import { displays, parseFormat, parseMode, parseUnit } from "../../src/settings.mjs";
 
 test("parses mode aliases", () => {
@@ -153,6 +153,7 @@ test("configure logs usage when direct arguments are unknown and elicitation is 
     assert.match(result.logs[0], /When interactive UI is available, \/cost opens overview, Info, and Settings/);
     assert.match(result.logs[0], /Cost overview/);
     assert.match(result.logs[0], /Cost calendar · six months/);
+    assert.doesNotMatch(result.logs[0], /\x1b/);
     assert.deepEqual(result.settings, {
         mode: DISPLAY.defaultMode,
         unit: DISPLAY.defaultUnit,
@@ -211,7 +212,7 @@ test("configure applies interactive settings when elicitation is available", asy
     });
 });
 
-test("interactive overview routes verbose metric copy to Info", async () => {
+test("interactive overview and Info use plain text throughout navigation", async () => {
     const home = await mkdtemp(join(tmpdir(), "copilot-cost-home-"));
     const result = JSON.parse(await runSettingsScript(home, `
         import { configure } from "./src/settings.mjs";
@@ -234,7 +235,10 @@ test("interactive overview routes verbose metric copy to Info", async () => {
     `));
 
     assert.equal(result.requests.length, 3);
-    const overviewPrompt = stripAnsi(result.requests[0].message);
+    for (const request of result.requests) {
+        assert.doesNotMatch(request.message, /\x1b/);
+    }
+    const overviewPrompt = result.requests[0].message;
     assert.match(overviewPrompt, /Cost overview/);
     assert.match(overviewPrompt, /Cost calendar · six months/);
     assert.match(overviewPrompt, /Choose a section/);
@@ -244,11 +248,7 @@ test("interactive overview routes verbose metric copy to Info", async () => {
     );
 
     const infoRequest = result.requests[1];
-    assert.match(infoRequest.message, new RegExp(escapeRegExp(`${STYLE.last}+£0.03 in 15.4s${STYLE.reset}`)));
-    assert.match(infoRequest.message, new RegExp(escapeRegExp(`${STYLE.total}Total £1.24${STYLE.reset}`)));
-    assert.match(infoRequest.message, new RegExp(escapeRegExp(`${STYLE.windows}Sess${STYLE.reset}`)));
-    assert.match(infoRequest.message, new RegExp(escapeRegExp(`${STYLE.windows}24h/7d/30d${STYLE.reset}`)));
-    const prompt = stripAnsi(infoRequest.message);
+    const prompt = infoRequest.message;
     assert.match(prompt, /After-message example:/);
     assert.match(prompt, /\+-{20,}\+\n\| \[21:00\] \+£0\.03 in 15\.4s/);
     assert.match(prompt, /\+£0\.03 in 15\.4s/);
@@ -262,7 +262,7 @@ test("interactive overview routes verbose metric copy to Info", async () => {
     assert.equal(infoRequest.requestedSchema.properties.selection.enum, undefined);
     assert.ok(Array.isArray(infoRequest.requestedSchema.properties.selection.oneOf));
 
-    assert.match(stripAnsi(result.requests[2].message), /Cost overview/);
+    assert.match(result.requests[2].message, /Cost overview/);
 });
 
 test("interactive settings submenu uses compact settings copy", async () => {
@@ -288,7 +288,7 @@ test("interactive settings submenu uses compact settings copy", async () => {
     `));
 
     assert.equal(result.requests.length, 2);
-    const settingsPrompt = stripAnsi(result.requests[1].message);
+    const settingsPrompt = result.requests[1].message;
     assert.match(settingsPrompt, /Configure where copilot-cost appears/);
     assert.match(settingsPrompt, /Display location: after-message output/);
     assert.match(settingsPrompt, /Clear Plugin Data: remove all copilot-cost plugin-data files/);
@@ -528,10 +528,10 @@ test("interactive settings can export session data and return to settings", asyn
         result.requests[2].requestedSchema.properties.selection.oneOf.map((choice) => choice.title),
         ["Settings", "Done"],
     );
-    assert.match(stripAnsi(result.requests[3].message), /Cost display settings/);
+    assert.match(result.requests[3].message, /Cost display settings/);
 });
 
-test("format input help is structured and readable", async () => {
+test("format input help is structured plain text", async () => {
     const home = await mkdtemp(join(tmpdir(), "copilot-cost-home-"));
     const result = JSON.parse(await runSettingsScript(home, `
         import { configure } from "./src/settings.mjs";
@@ -556,7 +556,8 @@ test("format input help is structured and readable", async () => {
         console.log(JSON.stringify({ inputMessage, inputOptions }));
     `));
 
-    const description = stripAnsi(result.inputOptions.description);
+    const description = result.inputOptions.description;
+    assert.doesNotMatch(description, /\x1b/);
     assert.equal(result.inputMessage, "Set after-message format");
     assert.equal(result.inputOptions.title, "after-message format");
     assert.equal(description.includes("Keywords:"), false);
@@ -577,14 +578,6 @@ async function readSettingsInHome(home) {
         import { readSettings } from "./src/settings.mjs";
         console.log(JSON.stringify(await readSettings()));
     `));
-}
-
-function stripAnsi(value) {
-    return value.replace(/\x1b\[[0-9;]*m/g, "");
-}
-
-function escapeRegExp(value) {
-    return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
 async function writeSettings(home, value) {

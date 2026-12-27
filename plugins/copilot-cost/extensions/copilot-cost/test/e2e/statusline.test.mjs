@@ -15,7 +15,7 @@ test("resolves workspace path variants", () => {
     assert.equal(workspacePath({ transcript_path: "/tmp/session-state/transcript.jsonl", session_id: "abc" }), "/tmp/session-state/abc");
 });
 
-test("statusline overlays live context without writing live data", async () => {
+test("statusline overlays live context in a colored footer without writing live data", async () => {
     const home = await mkdtemp(join(tmpdir(), "copilot-cost-home-"));
     const workspace = await mkdtemp(join(tmpdir(), "copilot-cost-work-"));
     await writeSummaryState(home, {
@@ -37,6 +37,7 @@ test("statusline overlays live context without writing live data", async () => {
     });
 
     assert.equal(result.status, 0);
+    assert.match(result.stdout, /\x1b\[[0-9;]+mTotal \$0\.12\x1b\[0m/);
     assert.match(clean(result.stdout), /Total \$0\.12 · Ctx 100% \(1000k\/1000k\) · Sess \$0\.1 · 24h \$1 · 7d \$2 · 30d \$3/);
     assert.equal(JSON.stringify(await summaryState(home)).includes("9000000000"), false);
     assert.equal(await exists(join(workspace, "copilot-cost-total.json")), false);

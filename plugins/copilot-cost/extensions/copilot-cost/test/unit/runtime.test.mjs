@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
+import { DISPLAY } from "../../src/config.mjs";
 import {
     createSessionRuntime,
     finalizeCompaction,
@@ -127,7 +128,7 @@ test("session runtime prefers displayed context limits over billing limits", asy
     }]);
 });
 
-test("session runtime persists one user turn and logs message output", async () => {
+test("session runtime persists one user turn and logs a custom summary as plain text", async () => {
     const session = new FakeSession("/workspace");
     const merged = [];
     const runtime = createSessionRuntime({
@@ -140,16 +141,15 @@ test("session runtime persists one user turn and logs message output", async () 
             merged.push({ workspace, patch });
             return { ...patch, totalUsd: 1.02 };
         },
-        refreshUsageWindows: async () => ({ window24hUsd: 0.02 }),
-        readSettings: async () => ({ mode: "message", unit: "usd", messageFormat: "{cost}" }),
+        refreshUsageWindows: async () => ({ window24hUsd: 2 }),
+        readSettings: async () => ({
+            mode: "message",
+            unit: "usd",
+            messageFormat: "\x1b[90mSpent\x1b[0m {cost} · {message_group} · 24h {cost_24h}",
+        }),
         runFirstRunTasks: async ({ workspacePath, priorState }) => {
             assert.equal(workspacePath, "/workspace");
             assert.deepEqual(priorState, { officialTotalUsd: 1, pendingUsd: 0, totalUsd: 1 });
-        },
-        renderSummary: (state, options) => {
-            assert.equal(state.window24hUsd, 0.02);
-            assert.equal(options.unit, "usd");
-            return `summary ${state.totalUsd}`;
         },
     });
 
@@ -170,14 +170,14 @@ test("session runtime persists one user turn and logs message output", async () 
     assert.equal(merged[1].patch.contextTokens, 1200);
     assert.equal(merged[1].patch.contextTokenLimit, 200000);
     assert.equal(merged[1].patch.window24hUsd, undefined);
-    assert.deepEqual(session.logs, ["summary 1.02"]);
+    assert.deepEqual(session.logs, ["Spent $1.02 · +$0.02 in 2s · 24h $2"]);
 
     session.emit("session.idle", { timestamp: "2026-01-01T00:00:03.000Z" });
     await flushAsyncHandlers();
     assert.equal(merged.length, 2);
 });
 
-test("session runtime waits for session idle before logging message output", async () => {
+test("session runtime waits for session idle before logging the default summary as plain text", async () => {
     const session = new FakeSession("/workspace");
     const merged = [];
     const firstRuns = [];
@@ -188,12 +188,11 @@ test("session runtime waits for session idle before logging message output", asy
             merged.push({ workspace, patch });
             return { ...patch, totalUsd: 1.02 };
         },
-        readSettings: async () => ({ mode: "message", unit: "usd", messageFormat: "{cost}" }),
+        readSettings: async () => ({ mode: "both", unit: "gbp", messageFormat: DISPLAY.defaultMessageFormat }),
         refreshUsageWindows: noWindowRefresh,
         runFirstRunTasks: async (context) => {
             firstRuns.push(context);
         },
-        renderSummary: (state) => `summary ${state.totalUsd}`,
     });
 
     runtime.attach(session);
@@ -220,7 +219,8 @@ test("session runtime waits for session idle before logging message output", asy
     assert.equal(merged[0].patch.lastNanoAiu, 2_000_000_000);
     assert.equal(merged[0].patch.lastDurationMs, 4_000);
     assert.deepEqual(firstRuns, [{ workspacePath: "/workspace", priorState: undefined }]);
-    assert.deepEqual(session.logs, ["summary 1.02"]);
+    assert.equal(session.logs.length, 1);
+    assert.match(session.logs[0], /^\[\d\d:\d\d\] \+£0\.01 in 4s · Next >= \[£0\.00 - £0\.00\] · Cache 20% read$/);
 });
 
 test("session runtime keeps one accumulator when the user steers before idle", async () => {

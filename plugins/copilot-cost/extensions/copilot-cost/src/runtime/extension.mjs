@@ -2,6 +2,7 @@
 // The @github/copilot-sdk import stays inside runExtension(); the rest of this module is a
 // testable runtime seam for command registration, event wiring, and finalizers.
 
+import { stripVTControlCharacters } from "node:util";
 import { officialTotal, snapshotCompaction, snapshotStatus, snapshotTurn } from "../domain/cost.mjs";
 import { currentSessionId, syncSessionLedger } from "../domain/session-sync.mjs";
 import { collect, createTurn } from "../domain/turns.mjs";
@@ -238,12 +239,13 @@ function contextTokenLimit(data, optNumFn) {
 }
 
 function renderMessageSummary(state, windows, settings, deps) {
-    const summaryOptions = {
-        color: true,
+    const summary = deps.renderSummary({ ...state, ...windows }, {
+        color: false,
         unit: settings.unit,
         format: settings.messageFormat,
-    };
-    return deps.renderSummary({ ...state, ...windows }, summaryOptions);
+    });
+    // Custom templates can contain literal ANSI even when the renderer adds none.
+    return stripVTControlCharacters(summary);
 }
 
 async function refreshOfficialUsageMetrics(session, deps, extraPatch = {}) {

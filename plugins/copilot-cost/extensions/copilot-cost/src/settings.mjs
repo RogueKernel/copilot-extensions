@@ -2,12 +2,12 @@
 // This module is the user-settings seam: runtimes read normalized preferences,
 // while command handlers update them through direct args or interactive UI.
 
-import { DISPLAY, STYLE } from "./config.mjs";
+import { DISPLAY } from "./config.mjs";
 import { rm } from "node:fs/promises";
 import { SESSION_EXPORT_FILENAME, exportSessionData } from "./domain/session-export.mjs";
 import { currentSessionId, syncSessionLedger } from "./domain/session-sync.mjs";
 import { readJson, writeJson } from "./io.mjs";
-import { paint, parseFormat as parseFormatValue } from "./render/format.mjs";
+import { parseFormat as parseFormatValue } from "./render/format.mjs";
 import { renderCostOverview } from "./render/overview.mjs";
 import { pluginDataDirectory, settingsPath } from "./storage.mjs";
 import { readState } from "./state.mjs";
@@ -307,6 +307,7 @@ async function overviewText(session, settings) {
         ledger,
         state: await readState(session.workspacePath),
         settings,
+        color: false,
     });
 }
 
@@ -341,13 +342,13 @@ async function selectChoice(session, message, choices) {
 }
 
 function settingsHelpText() {
-    const time = paint("[21:00]", STYLE.text, true);
-    const message = paint("+£0.03 in 15.4s", STYLE.last, true);
-    const next = paint("Next >= [£0.03 - £0.14]", STYLE.next, true);
-    const cache = paint("Cache 96% read", STYLE.cache, true);
-    const total = paint("Total £1.24", STYLE.total, true);
-    const context = paint("Ctx 48% (96k/200k)", STYLE.context, true);
-    const windows = paint("Sess £1.2 · 24h £0 · 7d £2 · 30d £8", STYLE.windows, true);
+    const time = "[21:00]";
+    const message = "+£0.03 in 15.4s";
+    const next = "Next >= [£0.03 - £0.14]";
+    const cache = "Cache 96% read";
+    const total = "Total £1.24";
+    const context = "Ctx 48% (96k/200k)";
+    const windows = "Sess £1.2 · 24h £0 · 7d £2 · 30d £8";
     return [
         "After-message example:",
         boxedLine(`${time} ${message} · ${next} · ${cache}`),
@@ -360,8 +361,8 @@ function settingsHelpText() {
         boxedLine(`${total} · ${context} · ${windows}`),
         `- ${total}: best-known current conversation total; local usage is pending until official usage catches up.`,
         `- ${context}: current context usage and context limit.`,
-        `- ${paint("Sess", STYLE.windows, true)}: cumulative official cost for the current Copilot CLI session.`,
-        `- ${paint("24h/7d/30d", STYLE.windows, true)}: rolling cumulative costs from the local session ledger.`,
+        "- Sess: cumulative official cost for the current Copilot CLI session.",
+        "- 24h/7d/30d: rolling cumulative costs from the local session ledger.",
         "- Footer output uses Copilot CLI's built-in Custom Footer; copilot-cost configures statusLine.command and footer.showCustom on first run.",
     ].join("\n");
 }
@@ -385,15 +386,15 @@ function formatHelpText(defaultFormat) {
         settingsHelpText(),
         "",
         "Format template",
-        `Default: ${paint(defaultFormat, STYLE.text, true)}`,
+        `Default: ${defaultFormat}`,
         "",
         "Group placeholders render complete labelled segments",
-        `- ${paint("{message_group}", STYLE.last, true)} -> +£0.03 in 15.4s`,
-        `- ${paint("{next_group}", STYLE.next, true)} -> Next >= [£0.03 - £0.14]`,
-        `- ${paint("{cache_group}", STYLE.cache, true)} -> Cache 96% read`,
-        `- ${paint("{total_group}", STYLE.total, true)} -> Total £1.24`,
-        `- ${paint("{context_group}", STYLE.context, true)} -> Ctx 48% (96k/200k)`,
-        `- ${paint("{windows_group}", STYLE.windows, true)} -> Sess £1.2 · 24h £0 · 7d £2 · 30d £8`,
+        "- {message_group} -> +£0.03 in 15.4s",
+        "- {next_group} -> Next >= [£0.03 - £0.14]",
+        "- {cache_group} -> Cache 96% read",
+        "- {total_group} -> Total £1.24",
+        "- {context_group} -> Ctx 48% (96k/200k)",
+        "- {windows_group} -> Sess £1.2 · 24h £0 · 7d £2 · 30d £8",
         "",
         "Value placeholders render bare values for custom labels",
         "- {time}: 21:00",
@@ -416,15 +417,10 @@ function formatHelpText(defaultFormat) {
 }
 
 function boxedLine(line) {
-    const width = visibleLength(line);
-    const border = `+${"-".repeat(width + 2)}+`;
+    const border = `+${"-".repeat(line.length + 2)}+`;
     return [
         border,
         `| ${line} |`,
         border,
     ].join("\n");
-}
-
-function visibleLength(value) {
-    return value.replace(/\x1b\[[0-9;]*m/g, "").length;
 }
