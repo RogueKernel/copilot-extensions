@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.2.1 - Unreleased
+
+- Use plain text for after-message summaries and `/cost` prompts so Copilot dialogs, saved sessions and non-terminal clients no longer show ANSI escape codes. The terminal footer keeps its colours.
+
 ## 1.2.0 - Unreleased
 
 - Add a `pi` session surface that imports historical GitHub Copilot usage from the Pi coding agent (`~/.pi/agent/sessions/**/*.jsonl`, honouring `PI_CODING_AGENT_DIR`) into the session ledger and rolling 24h/7d/30d windows.
